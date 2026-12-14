@@ -283,6 +283,37 @@ When one fails the line ends with an `ERROR` that says which one, and why:
 Checks also work on error answers.  
 `"expectedstatus": 404, "contains": "not found"` checks the error text too.
 
+### Regular expressions
+
+`regex` (and `regex:` in capture and ignore, sections 8 and 16) use PCRE2,  
+the Perl compatible syntax that PHP, Git and most editors use.  
+They work on bodies of any size.
+
+| in the test file | matches |
+|---|---|
+| `"regex": "\\d+"` | one or more digits |
+| `"regex": "[A-Z]{3}"` | three capitals |
+| `"regex": "colou?r"` | color or colour |
+| `"regex": "(EUR\|USD)"` | EUR or USD |
+| `"regex": "^Renamed"` | Renamed at the very start of the body |
+
+Inside the JSON test file every backslash is written twice:  
+`"\\d"` in the file is the pattern `\d`.  
+All examples in this manual are written as they go in the file.
+
+By default `^` and `$` mean the start and end of the **whole body**,  
+and `.` does not match a line break. Change that at the start of the pattern:
+
+| option | effect | example |
+|---|---|---|
+| `(?m)` | `^` and `$` match at every line | `(?m)^Renamed \\d{8}$` |
+| `(?s)` | `.` also matches a line break | `(?s)<item>.*</item>` |
+| `(?i)` | not case sensitive | `(?i)coffee mug` |
+
+Options can be combined: `(?mi)^status: ok$`.  
+A broken pattern gives a clear error for that test, like  
+`ERROR bad regex 'id=(\d+' at position 7: missing closing parenthesis`.
+
 ---
 
 ## 6. Filtering XML and JSON
@@ -813,6 +844,9 @@ Captured macros only exist after the capturing test has run.
 **File not found with bodyload, bodysave or comparefile**  
 These paths are relative to the folder you start MilkManCpp from,  
 not to the folder of the test file.
+
+**A regex does not match a line in the middle of the body**  
+`^` and `$` mean start and end of the whole body, start the pattern with `(?m)`.
 
 **A check seems to be ignored**  
 Check the spelling of the option, unknown options are skipped silently.

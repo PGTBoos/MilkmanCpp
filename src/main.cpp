@@ -7,6 +7,7 @@
 #include "filters.h"
 #include "httpclient.h"
 #include "logentry.h"
+#include "regexmatch.h"
 #include "report.h"
 
 #include <algorithm>
@@ -18,7 +19,6 @@
 #include <iostream>
 #include <map>
 #include <memory>
-#include <regex>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -386,16 +386,15 @@ static void Evaluate(logentry& logLine, const HttpResponse& response, Context& c
     if (logLine.regex)
     {
         assertions = true;
-        try
+        bool found = false;
+        std::string regexError;
+        if (!RegexSearch(*logLine.regex, logLine.body, found, regexError))
         {
-            if (!std::regex_search(logLine.body, std::regex(*logLine.regex)))
-            {
-                errors.push_back("regex no match: " + *logLine.regex);
-            }
+            errors.push_back(regexError);
         }
-        catch (const std::regex_error& e)
+        else if (!found)
         {
-            errors.push_back(std::string("bad regex: ") + e.what());
+            errors.push_back("regex no match: " + *logLine.regex);
         }
     }
     if (logLine.notEmpty)

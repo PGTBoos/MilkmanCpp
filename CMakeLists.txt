@@ -32,15 +32,40 @@ else()
     set(PUGIXML_TARGET pugixml)
 endif()
 
+# PCRE2 (regular expressions, 10.38 or newer):
+# 1. its own cmake package (vcpkg), 2. pkg-config (apt, brew), 3. download and build it
+find_package(PCRE2 CONFIG QUIET COMPONENTS 8BIT)
+if(TARGET PCRE2::8BIT)
+    set(PCRE2_TARGET PCRE2::8BIT)
+else()
+    find_package(PkgConfig QUIET)
+    if(PKG_CONFIG_FOUND)
+        pkg_check_modules(PCRE2 QUIET IMPORTED_TARGET libpcre2-8>=10.38)
+    endif()
+    if(TARGET PkgConfig::PCRE2)
+        set(PCRE2_TARGET PkgConfig::PCRE2)
+    else()
+        set(PCRE2_BUILD_PCRE2GREP OFF CACHE BOOL "" FORCE)
+        set(PCRE2_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+        set(PCRE2_SUPPORT_JIT ON CACHE BOOL "" FORCE)
+        set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+        FetchContent_Declare(pcre2
+            URL https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.44/pcre2-10.44.tar.gz)
+        FetchContent_MakeAvailable(pcre2)
+        set(PCRE2_TARGET pcre2-8-static)
+    endif()
+endif()
+
 add_executable(milkman
     src/main.cpp
     src/console.cpp
     src/httpclient.cpp
     src/logentry.cpp
     src/filters.cpp
+    src/regexmatch.cpp
     src/report.cpp)
 
-target_link_libraries(milkman PRIVATE CURL::libcurl nlohmann_json::nlohmann_json ${PUGIXML_TARGET})
+target_link_libraries(milkman PRIVATE CURL::libcurl nlohmann_json::nlohmann_json ${PUGIXML_TARGET} ${PCRE2_TARGET})
 
 if(MSVC)
     target_compile_options(milkman PRIVATE /W4 /utf-8)

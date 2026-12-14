@@ -45,14 +45,14 @@ copy it to `queries.json` to start your own tests.
 
 ## Build
 
-Dependencies: libcurl, nlohmann/json, pugixml.  
-nlohmann/json and pugixml are downloaded by CMake if not installed.  
+Dependencies: libcurl, nlohmann/json, pugixml, PCRE2 (10.38 or newer).  
+nlohmann/json, pugixml and PCRE2 are downloaded by CMake if not installed.  
 libcurl has to be installed.
 
 Linux:
 
 ```
-sudo apt install build-essential cmake libcurl4-openssl-dev
+sudo apt install build-essential cmake libcurl4-openssl-dev libpcre2-dev
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
@@ -60,7 +60,7 @@ cmake --build build
 macOS:
 
 ```
-brew install cmake curl
+brew install cmake curl pcre2
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
@@ -68,7 +68,7 @@ cmake --build build
 Windows (Visual Studio + vcpkg):
 
 ```
-vcpkg install curl nlohmann-json pugixml --triplet x64-windows
+vcpkg install curl nlohmann-json pugixml pcre2 --triplet x64-windows
 cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake
 cmake --build build --config Release
 ```
@@ -195,5 +195,4 @@ Compare mode (with `--compare` or `config.compare.server`):
 |---|---|
 | compare | false = run on both servers but do not compare the answers |
 | ignore | extra parts to leave out of the comparison for this test |
-
 

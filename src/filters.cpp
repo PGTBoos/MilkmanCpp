@@ -1,6 +1,6 @@
 #include "filters.h"
 #include <cctype>
-#include <regex>
+#include "regexmatch.h"
 #include <nlohmann/json.hpp>
 #include <pugixml.hpp>
 
@@ -126,22 +126,17 @@ bool Capture(const std::string& expression, const HttpResponse& response, std::s
 
     if (StartsWith(expression, "regex:"))
     {
-        try
+        bool found = false;
+        if (!RegexCapture(expression.substr(6), response.body, value, found, error))
         {
-            std::smatch match;
-            if (!std::regex_search(response.body, match, std::regex(expression.substr(6))))
-            {
-                error = "regex no match";
-                return false;
-            }
-            value = match.size() > 1 ? match[1].str() : match[0].str();
-            return true;
-        }
-        catch (const std::regex_error& e)
-        {
-            error = std::string("bad regex: ") + e.what();
             return false;
         }
+        if (!found)
+        {
+            error = "regex no match";
+            return false;
+        }
+        return true;
     }
 
     bool ok;
@@ -290,13 +285,10 @@ std::string ApplyRegexIgnores(const std::string& text, const std::vector<std::st
     for (const std::string& ignore : ignores)
     {
         if (!StartsWith(ignore, "regex:")) continue;
-        try
+        std::string replaced;
+        if (RegexReplace(ignore.substr(6), result, "*", replaced, error))
         {
-            result = std::regex_replace(result, std::regex(ignore.substr(6)), "*");
-        }
-        catch (const std::regex_error& e)
-        {
-            error = "bad ignore regex " + ignore.substr(6) + ": " + e.what();
+            result = replaced;
         }
     }
     return result;

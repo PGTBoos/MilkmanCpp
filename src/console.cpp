@@ -66,7 +66,7 @@ void ConsoleInit()
     {
         COORD buffer = { largest.X, 900 };
         SetConsoleScreenBufferSize(out, buffer);
-        SMALL_RECT window = { 0, 0, (SHORT)(largest.X * 0.8) - 1, (SHORT)(largest.Y - 1) };
+        SMALL_RECT window = { 0, 0, (SHORT)(largest.X * 0.8 - 1), (SHORT)(largest.Y - 1) };
         SetConsoleWindowInfo(out, TRUE, &window);
     }
 #endif

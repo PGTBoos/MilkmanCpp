@@ -1,0 +1,79 @@
+{
+  "config": {
+    "note": "Compare demo: start demo_server.py twice (8765 and 8766 acceptance), then milkman compare.json --html compare.html",
+    "server": "http://localhost:8765",
+    "compare": { "server": "http://localhost:8766" },
+    "testitem": "1",
+    "output": "compare.rundate..csv",
+    "ignore": [ "//value[@code='modified']", "json:/data/*/modified" ]
+  },
+
+  "showcomment": true,
+  "comment": [
+    "Every test runs on both servers. Same = identical answers, Diff = the lines that differ.",
+    "The modified times always differ, config.ignore leaves them out of the comparison."
+  ],
+
+  "tests": [
+    {
+      "name": "item 1",
+      "note": "Same on both servers, the modified time is ignored.",
+      "type": "get",
+      "url": ".serverurl./api/items/1"
+    },
+    {
+      "name": "item 2",
+      "note": "Different on purpose: acceptance calls it Tea pot (large).",
+      "type": "get",
+      "url": ".serverurl./api/items/2"
+    },
+    {
+      "name": "item 2 name only",
+      "note": "A filter makes the comparison look at one value.",
+      "type": "get",
+      "url": ".serverurl./api/items/2",
+      "filtered": "name"
+    },
+    {
+      "name": "item list",
+      "note": "json ignore with * for every element of the array.",
+      "type": "get",
+      "url": ".serverurl./api/items",
+      "ignore": "json:/data/1/name"
+    },
+    {
+      "name": "create item",
+      "note": "Each server hands out its own id, so ignore the ids here. The captured id is per server.",
+      "type": "post",
+      "url": ".serverurl./api/items",
+      "body": "Compare bottle",
+      "contenttype": "text/plain",
+      "expectedstatus": 201,
+      "capture": { "newid": "//value[@code='id']" },
+      "ignore": [ "//value[@code='id']", "//item/@id" ]
+    },
+    {
+      "name": "read created item",
+      "note": "Uses each server's own .newid., and ignores the id again.",
+      "type": "get",
+      "url": ".serverurl./api/items/.newid.",
+      "ignore": [ "//value[@code='id']", "//item/@id" ]
+    },
+    {
+      "name": "login",
+      "note": "compare false: not compared, only checked on both servers.",
+      "type": "post",
+      "url": ".serverurl./api/login",
+      "body": "{\"user\": \"tester\", \"pass\": \"secret\"}",
+      "contenttype": "application/json",
+      "capture": { "token": "json:/access_token" },
+      "compare": false
+    },
+    {
+      "name": "who am i",
+      "type": "get",
+      "url": ".serverurl./api/whoami",
+      "headers": { "Authorization": "Bearer .token." }
+    }
+  ]
+}

@@ -1,0 +1,298 @@
+{
+  "config": {
+    "note": "Every setting MilkManCpp knows, see MANUAL.md. Runs against examples/demo_server.py, start that first. compare and ignore are only used with --compare (section 16).",
+
+    "server": "http://localhost:8765",
+    "apiversion": "v1",
+    "catalog": "demo",
+    "testitem": "1",
+
+    "user": "",
+    "pass": "",
+    "company": "",
+
+    "variables": { "apiroot": "/api", "loginuser": "tester" },
+    "headers": { "Accept": "*/*", "X-Client": "milkman" },
+    "contenttype": "text/xml; charset=utf-8",
+
+    "verbose": false,
+    "testdelay": 10,
+    "stoponfail": false,
+    "backmeup": false,
+
+    "output": "output.rundate..csv",
+    "csvseparator": ",",
+    "junit": "junit.rundate..xml",
+    "htmlreport": "report.rundate..html",
+    "jsonreport": "report.rundate..json",
+
+    "compare": { "server": "", "user": "", "pass": "", "company": "" },
+    "ignore": [ "//value[@code='modified']", "json:/data/*/modified" ],
+
+    "cafile": "",
+    "insecure": false
+  },
+
+  "showcomment": true,
+  "comment": [
+    "MilkManCpp full example - start examples/demo_server.py, then from the repository folder:",
+    "    build/milkman queries_example.json",
+    "Copy this file to queries.json and change it to make your own tests. Every test has a note.",
+    "",
+    "Macros between dots: .serverurl. .apiversion. .catalog. .testitem. .rundate. .datenow.",
+    "  plus config.variables and values captured by earlier tests",
+    "",
+    "Per test:",
+    " type      : get post put patch delete head",
+    " body      : request body in the test        bodyload: request body from a file",
+    " headers   : {name: value} for this test      contenttype: body type",
+    " filtered  : xml <value code=...>             jsonfiltered: json pointer /a/0/b",
+    " capture   : {name: xpath | json:/p | header:Name | regex:(x)} use later as .name.",
+    " checks    : expectedstatus shouldbe contains regex notempty count comparefile maxms headercontains",
+    " run       : foreach testitem skip stoponfail wait logscreen bodysave note",
+    " compare   : compare (false = leave out)  ignore: [xpath | json:/p/*/x | regex:...]",
+    "",
+    "Command line: --server url --compare url --only pattern --html file --json file --junit file",
+    "              --verbose --stoponfail --nocolor"
+  ],
+
+  "tests": [
+    {
+      "name": "basic get with expected status",
+      "note": "Section 3. The simplest test: call an url, check the status, show the answer.",
+      "type": "get",
+      "url": ".serverurl./api/items/.testitem.",
+      "expectedstatus": 200,
+      "logscreen": true
+    },
+    {
+      "name": "unknown item gives 404 with an error text",
+      "note": "Sections 3 and 5. A missing item is a pass here. Checks also work on error answers.",
+      "type": "get",
+      "url": ".serverurl./api/items/999",
+      "expectedstatus": 404,
+      "contains": "not found"
+    },
+    {
+      "name": "any status is fine",
+      "note": "Section 3. expectedstatus 0 means the status does not matter, the test only fails on no answer.",
+      "type": "get",
+      "url": ".serverurl./api/does-not-exist",
+      "expectedstatus": 0
+    },
+    {
+      "name": "own variable in the url",
+      "note": "Section 4. .apiroot. comes from config.variables.",
+      "type": "get",
+      "url": ".serverurl..apiroot./items/1",
+      "expectedstatus": 200
+    },
+    {
+      "name": "several checks on one answer",
+      "note": "Section 5. Without expectedstatus any 2xx is fine. All checks must pass.",
+      "type": "get",
+      "url": ".serverurl./api/items/1",
+      "contains": "Coffee mug",
+      "regex": "<value code=\"id\">\\d+</value>",
+      "notempty": true,
+      "maxms": 1000,
+      "headercontains": { "Content-Type": "xml" }
+    },
+    {
+      "name": "response time limit",
+      "note": "Section 5. /api/slow takes 300 ms, the limit is 1000 ms.",
+      "type": "get",
+      "url": ".serverurl./api/slow",
+      "maxms": 1000
+    },
+    {
+      "name": "xml filter with exact value",
+      "note": "Section 6. filtered keeps only <value code=\"name\">, shouldbe compares exactly.",
+      "type": "get",
+      "url": ".serverurl./api/items/1",
+      "filtered": "name",
+      "shouldbe": "Coffee mug"
+    },
+    {
+      "name": "xml filter with count",
+      "note": "Section 6. The item has two tag values, each on its own line.",
+      "type": "get",
+      "url": ".serverurl./api/items/1",
+      "filtered": "tag",
+      "count": 2,
+      "logscreen": true
+    },
+    {
+      "name": "json filter on one value",
+      "note": "Section 6. JSON pointer: data, first element (0), name.",
+      "type": "get",
+      "url": ".serverurl./api/items",
+      "jsonfiltered": "/data/0/name",
+      "shouldbe": "Coffee mug"
+    },
+    {
+      "name": "json filter on an array",
+      "note": "Section 6. An array gives one line per element.",
+      "type": "get",
+      "url": ".serverurl./api/items",
+      "jsonfiltered": "/data",
+      "count": 2,
+      "logscreen": true
+    },
+    {
+      "name": "head asks only for the headers",
+      "note": "Section 7. HEAD gives the status and headers without a body.",
+      "type": "head",
+      "url": ".serverurl./api/items/1",
+      "expectedstatus": 200,
+      "headercontains": { "Content-Type": "xml" }
+    },
+    {
+      "name": "login and capture the token",
+      "note": "Sections 8, 13 and 16. A json body, the token is captured for the next tests. No token, no point going on. With --compare the login answer is not compared.",
+      "type": "post",
+      "url": ".serverurl./api/login",
+      "body": "{\"user\": \".loginuser.\", \"pass\": \"secret\"}",
+      "contenttype": "application/json",
+      "expectedstatus": 200,
+      "capture": { "token": "json:/access_token" },
+      "stoponfail": true,
+      "compare": false
+    },
+    {
+      "name": "use the token",
+      "note": "Section 13. A Bearer token in a test header.",
+      "type": "get",
+      "url": ".serverurl./api/whoami",
+      "headers": { "Authorization": "Bearer .token." },
+      "jsonfiltered": "/user",
+      "shouldbe": "tester"
+    },
+    {
+      "name": "without a token you get 401",
+      "note": "Section 13. Same call, no token.",
+      "type": "get",
+      "url": ".serverurl./api/whoami",
+      "expectedstatus": 401
+    },
+    {
+      "name": "create an item from a body file",
+      "note": "Sections 7, 8 and 16. Four ways to capture: xpath element, xpath attribute, header, regex. With --compare each server hands out its own id, so the ids are ignored.",
+      "type": "post",
+      "url": ".serverurl./api/items",
+      "bodyload": "examples/newitem.xml",
+      "contenttype": "text/plain",
+      "expectedstatus": 201,
+      "capture": {
+        "newid": "//value[@code='id']",
+        "attrid": "//item/@id",
+        "location": "header:Location",
+        "regexid": "regex:item id=\"(\\d+)\""
+      },
+      "stoponfail": true,
+      "ignore": [ "//value[@code='id']", "//item/@id" ]
+    },
+    {
+      "name": "read the new item via the Location header",
+      "note": "Section 8. .location. is the path the server gave in its Location header.",
+      "type": "get",
+      "url": ".serverurl..location.",
+      "filtered": "name",
+      "contains": "Milk bottle"
+    },
+    {
+      "name": "captured values agree",
+      "note": "Section 8. Captured macros also work in checks: the id must equal .newid.",
+      "type": "get",
+      "url": ".serverurl./api/items/.regexid.",
+      "filtered": "id",
+      "shouldbe": ".attrid."
+    },
+    {
+      "name": "put with an inline body and the time",
+      "note": "Sections 4 and 7. .datenow. becomes the current time like 20261214-211102.",
+      "type": "put",
+      "url": ".serverurl./api/items/.newid.",
+      "body": "Renamed .datenow.",
+      "contenttype": "text/plain",
+      "filtered": "name",
+      "regex": "^Renamed \\d{8}-\\d{6}$"
+    },
+    {
+      "name": "patch",
+      "note": "Section 7.",
+      "type": "patch",
+      "url": ".serverurl./api/items/.newid.",
+      "body": "Patched",
+      "contenttype": "text/plain",
+      "filtered": "name",
+      "shouldbe": "Patched"
+    },
+    {
+      "name": "save a baseline",
+      "note": "Section 11. Writes the filtered answer to a file.",
+      "type": "get",
+      "url": ".serverurl./api/items/.newid.",
+      "filtered": "tag",
+      "bodysave": "example-baseline.txt"
+    },
+    {
+      "name": "compare with the baseline",
+      "note": "Section 11. Normally the baseline comes from an earlier run, here from the test above.",
+      "type": "get",
+      "url": ".serverurl./api/items/.newid.",
+      "filtered": "tag",
+      "comparefile": "example-baseline.txt"
+    },
+    {
+      "name": "delete the item",
+      "note": "Sections 7 and 10. wait gives the server 100 ms extra before the next test.",
+      "type": "delete",
+      "url": ".serverurl./api/items/.newid.",
+      "expectedstatus": 204,
+      "wait": 100
+    },
+    {
+      "name": "the item is gone",
+      "note": "Section 8. Closing the life cycle.",
+      "type": "get",
+      "url": ".serverurl./api/items/.newid.",
+      "expectedstatus": 404
+    },
+    {
+      "name": "same test for several items",
+      "note": "Section 9. Runs once per item as .testitem., afterwards .testitem. is back to 1.",
+      "type": "get",
+      "url": ".serverurl./api/items/.testitem.",
+      "foreach": [ "1", "2" ],
+      "filtered": "name",
+      "notempty": true
+    },
+    {
+      "name": "switch to another test item",
+      "note": "Section 9. testitem changes .testitem. for this and all next tests.",
+      "testitem": "2",
+      "type": "get",
+      "url": ".serverurl./api/items/.testitem.",
+      "filtered": "name",
+      "shouldbe": "Tea pot"
+    },
+    {
+      "name": "the new test item stays",
+      "note": "Section 9. Still item 2.",
+      "type": "get",
+      "url": ".serverurl./api/items/.testitem.",
+      "filtered": "name",
+      "shouldbe": "Tea pot"
+    },
+    {
+      "name": "skipped test",
+      "note": "Section 10. Remove skip to run it, it would fail: item 2 is not a coffee mug.",
+      "type": "get",
+      "url": ".serverurl./api/items/2",
+      "filtered": "name",
+      "shouldbe": "Coffee mug",
+      "skip": true
+    }
+  ]
+}

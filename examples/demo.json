@@ -1,0 +1,107 @@
+{
+  "config": {
+    "server": "http://localhost:8765",
+    "user": "",
+    "pass": "",
+    "testitem": "1",
+    "output": "demo.rundate..csv",
+    "testdelay": 0,
+    "backmeup": false
+  },
+
+  "showcomment": true,
+  "comment": [
+    "MilkManCpp demo - run demo_server.py first, then: milkman demo.json",
+    "One test fails on purpose, so you can see what a failure looks like."
+  ],
+
+  "tests": [
+    {
+      "name": "read item 1",
+      "type": "get",
+      "url": ".serverurl./api/items/.testitem.",
+      "expectedstatus": 200,
+      "logscreen": true
+    },
+    {
+      "name": "item 1 is a coffee mug",
+      "type": "get",
+      "url": ".serverurl./api/items/.testitem.",
+      "filtered": "name",
+      "shouldbe": "Coffee mug"
+    },
+    {
+      "name": "item 1 is a tea pot (fails on purpose)",
+      "type": "get",
+      "url": ".serverurl./api/items/.testitem.",
+      "filtered": "name",
+      "shouldbe": "Tea pot"
+    },
+    {
+      "name": "unknown item gives 404",
+      "type": "get",
+      "url": ".serverurl./api/items/999",
+      "expectedstatus": 404
+    },
+    {
+      "name": "list has 2 items",
+      "type": "get",
+      "url": ".serverurl./api/items",
+      "jsonfiltered": "/data",
+      "count": 2,
+      "logscreen": true
+    },
+    {
+      "name": "create a new item",
+      "type": "post",
+      "url": ".serverurl./api/items",
+      "bodyload": "newitem.xml",
+      "contenttype": "text/plain",
+      "expectedstatus": 201,
+      "capture": { "newid": "//value[@code='id']" },
+      "stoponfail": true
+    },
+    {
+      "name": "read the new item back",
+      "type": "get",
+      "url": ".serverurl./api/items/.newid.",
+      "filtered": "name",
+      "contains": "Milk bottle",
+      "logscreen": true
+    },
+    {
+      "name": "rename it",
+      "type": "put",
+      "url": ".serverurl./api/items/.newid.",
+      "body": "Empty bottle",
+      "contenttype": "text/plain",
+      "filtered": "name",
+      "shouldbe": "Empty bottle"
+    },
+    {
+      "name": "delete it",
+      "type": "delete",
+      "url": ".serverurl./api/items/.newid.",
+      "expectedstatus": 204
+    },
+    {
+      "name": "it is gone",
+      "type": "get",
+      "url": ".serverurl./api/items/.newid.",
+      "expectedstatus": 404
+    },
+    {
+      "name": "both standard items exist",
+      "type": "get",
+      "url": ".serverurl./api/items/.testitem.",
+      "foreach": [ "1", "2" ],
+      "expectedstatus": 200
+    },
+    {
+      "name": "answers within a second",
+      "type": "get",
+      "url": ".serverurl./api/slow",
+      "maxms": 1000
+    }
+  ]
+}

@@ -1,53 +1,119 @@
 # MilkManCpp
 
-Console API tester, a small Postman for the command line.  
-Write your API tests in a JSON file, run them, get pass/fail per test.  
-Builds on Windows, Linux and macOS.
+**API tests as plain JSON files.  
+One small native binary. No GUI, no account, no runtime to install.**
 
-MilkManCpp is the cross-platform C++ successor of my original C# tool MilkMan.  
-Test files of the C# version still run unchanged.
+You write what to call and what you expect back.  
+MilkManCpp runs it, tells you what passed, and why something failed.  
+Your tests live in git next to your code, readable in any review.  
+And it can do something most API testers can't:  
+run the same tests on two servers and show you exactly where they differ.
+
+Runs on Windows, Linux and macOS.
+
+![MilkManCpp html report: two servers compared, the differing line in red and green](docs/html-report.png)
+
+## A quick look
 
 ```json
 {
-  "name": "item is packed in cloth",
-  "type": "get",
-  "url": ".serverurl./v1/items/.testitem.",
-  "expectedstatus": 200,
-  "filtered": "pack0032",
-  "shouldbe": "CLOTH_OR_FABRIC",
-  "maxms": 500
+  "config": { "server": "http://localhost:8765" },
+  "tests": [
+    { "name": "log in", "type": "post", "url": ".serverurl./api/login",
+      "body": "{\"user\": \"tester\", \"pass\": \"secret\"}", "contenttype": "application/json",
+      "capture": { "token": "json:/access_token" }, "stoponfail": true },
+
+    { "name": "the token works", "type": "get", "url": ".serverurl./api/whoami",
+      "headers": { "Authorization": "Bearer .token." },
+      "jsonfiltered": "/user", "shouldbe": "tester" },
+
+    { "name": "create an item", "type": "post", "url": ".serverurl./api/items",
+      "body": "Milk bottle", "contenttype": "text/plain", "expectedstatus": 201,
+      "capture": { "id": "//value[@code='id']" } },
+
+    { "name": "read it back, fast", "type": "get", "url": ".serverurl./api/items/.id.",
+      "filtered": "name", "shouldbe": "Milk bottle", "maxms": 200 }
+  ]
 }
 ```
 
 ```
- Pass  200 OK item is packed in cloth:[200] GET:http://test:8080/v1/items/A1 (12 ms) correct
+ Pass  200 OK log in:[] POST:http://localhost:8765/api/login (4 ms)
+ Pass  200 OK the token works:[] GET:http://localhost:8765/api/whoami (0 ms) correct
+ Pass  201 Created create an item:[201] POST:http://localhost:8765/api/items (0 ms)
+ Pass  200 OK read it back, fast:[] GET:http://localhost:8765/api/items/101 (0 ms) correct
 
-1 tests: 1 pass, 0 fail, 0 skipped
+4 tests: 4 pass, 0 fail, 0 skipped
 ```
 
-- GET, POST, PUT, PATCH, DELETE, HEAD with headers and bodies  
-- Checks on status, exact value, text, regex, count, response time, headers  
-- XML (XPath) and JSON filters  
-- Chain tests: capture an id from one answer, use it in the next request  
-- Run a test for a list of items, baseline compare, skip, stop on fail  
-- **Compare two servers**: run every test on both, see exactly which answers differ  
-- HTML report (one file, open in a browser), JSON report, JUnit XML, CSV log  
-- Exit code for build pipelines  
+A login, a token passed on, an item created, its new id passed on,  
+a JSON check, an XML check and a response time limit.  
+Four tests, no code. This is `examples/quicklook.json`, it runs against the demo server.
 
-Comparing two servers, in the html report:
+## Why you might like it
 
-![MilkManCpp html report comparing two servers](docs/html-report.png)
+- **Tests are data, not scripts.**  
+  JSON that any editor validates, any reviewer can read,  
+  and any script can generate.  
+- **Chain real scenarios.**  
+  Capture a token, an id or a header from one answer,  
+  use it in the next request: create, read, change, delete, check it is gone.  
+- **XML and JSON are both first class.**  
+  XPath and JSON pointer filters, checks on exact values, text, regex,  
+  counts, headers and response time.  
+- **Compare two servers.**  
+  Does acceptance answer like test after the deploy?  
+  Did the upgrade change anything? One flag tells you, line by line.  
+- **Made for pipelines.**  
+  The exit code is the number of problems,  
+  with JUnit XML for Jenkins, Azure DevOps, GitLab and GitHub Actions.  
+- **Reports people actually open.**  
+  One self-contained HTML file with every request and answer,  
+  plus JSON and CSV for your own tooling.  
+- **Small and fast.**  
+  A single C++ executable on libcurl.  
+  No Node.js, Python or JVM needed on the test machine.
 
-**New here? Read the [manual](MANUAL.md),** it starts with a demo  
-(`examples/`) you can run in two minutes without a real API.  
-`queries_example.json` shows every feature, each test with a note,  
-copy it to `queries.json` to start your own tests.
+## Compare two servers
+
+```
+milkman items.json --compare http://acceptance:8080
+```
+
+Every test runs on both servers.  
+Formatting does not count, timestamps and generated ids can be ignored,  
+and every real difference shows up with its line, on screen:
+
+```
+ Pass  200 OK item 2:[] GET:http://localhost:8765/api/items/2 (0 ms)
+ Pass  200 OK item 2:[] GET:http://localhost:8766/api/items/2 (0 ms)
+ Diff  - 3:   <value code="name">Tea pot</value>
+       + 3:   <value code="name">Tea pot (large)</value>
+```
+
+and side by side in the html report, as in the screenshot at the top.
+
+## Try it in two minutes
+
+You need a C++17 compiler, CMake, libcurl (see [Build](#build))  
+and Python 3 for the demo API. Clone this repository, then:
+
+```
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+
+python examples/demo_server.py          # in a second terminal
+build/milkman queries_example.json --html report.html
+```
+
+On Windows the program is `build\Release\milkman.exe`.  
+`queries_example.json` uses every feature in 27 small tests,  
+each with a note on what it shows. Copy it to `queries.json` to start your own.
 
 ## Build
 
-Dependencies: libcurl, nlohmann/json, pugixml, PCRE2 (10.38 or newer).  
-nlohmann/json, pugixml and PCRE2 are downloaded by CMake if not installed.  
-libcurl has to be installed.
+Needs libcurl. nlohmann/json, pugixml and PCRE2 are used when installed,  
+otherwise CMake downloads them.
 
 Linux:
 
@@ -75,143 +141,37 @@ cmake --build build --config Release
 
 Use the `x64-windows-static` triplet for a single exe without DLLs.
 
-## Run
+## Usage
 
 ```
-milkman [queries file] [options]
+milkman [test file] [options]
 
-  queries file      default: queries.json next to the executable
-  --server url      overrides config.server (same tests, other environment)
-  --compare url     run every test on a second server too, report differences
+  test file         default: queries.json next to the executable
+  --server url      run against another server than in the file
+  --compare url     run every test on a second server too, report the differences
   --only pattern    only tests whose name matches, * and ? allowed
-  --html file       also write an html report
-  --json file       also write a json report
-  --junit file      also write a JUnit XML report
+  --html file       write an html report
+  --json file       write a json report
+  --junit file      write a JUnit XML report
   --verbose         show every response body
   --stoponfail      stop at the first failing test
   --nocolor         plain text (automatic when output is redirected)
 ```
 
-Exit code: failed tests + different answers (max 254), 0 = all passed.  
-255 = could not run (queries file missing or invalid).  
-So a build pipeline or scheduled task can fail on it.
+Exit code: failed tests plus different answers, 0 means all good.
 
-CSV log, JUnit report and backups go next to the queries file.  
-`bodyload`, `bodysave` and `comparefile` paths are relative  
-to the current folder, same as the C# version.
+## Documentation
 
-## Macros
-
-Write a name between dots, it is replaced in urls, bodies,  
-headers, file names and expected values:
-
-`.serverurl.` `.apiversion.` `.catalog.` `.testitem.`  
-`.rundate.` (start of the run) `.datenow.` (this moment)  
-plus every name in `config.variables`  
-plus every value captured by an earlier test.
-
-## Config
-
-| key | meaning |
-|---|---|
-| server, apiversion, catalog, testitem | macro values |
-| user, pass, company | basic auth as `company\user`, leave user empty for no basic auth |
-| verbose | show/log every body |
-| output | CSV file name, default `output.rundate..csv` |
-| csvseparator | default `,` use `;` for Dutch Excel |
-| junit | JUnit XML file name, optional |
-| htmlreport, jsonreport | html / json report file names, optional |
-| compare | `{ "server", "user", "pass", "company" }` second server for comparing, login defaults to the main one |
-| ignore | parts left out when comparing servers: xpath, `json:/a/*/b`, `regex:...` |
-| testdelay | ms between tests |
-| backmeup | copy the queries file before the run |
-| stoponfail | stop at the first failing test |
-| headers | `{ "name": "value" }` sent with every request |
-| variables | `{ "name": "value" }` extra macros |
-| contenttype | default body type, `text/xml; charset=utf-8` |
-| cafile | own CA certificate file for https |
-| insecure | true = do not check https certificates (test servers only) |
-
-## Test options
-
-Request:
-
-| key | meaning |
-|---|---|
-| name | shown on screen and in the reports |
-| type | get post put patch delete head |
-| url | with macros |
-| body | request body written in the test, with macros |
-| bodyload | request body from a file, macros are replaced in it |
-| contenttype | body type for this test |
-| headers | `{ "name": "value" }` for this test, replaces a global header with the same name |
-| testitem | sets `.testitem.` for this and all next tests |
-| foreach | `["item1","item2"]` runs the test once per item as `.testitem.` |
-| wait | extra ms after this test |
-| skip | true = do not run, counted as skipped |
-| stoponfail | stop the run when this test fails |
-| logscreen | show/log the body of this test |
-| bodysave | write the (filtered) body to a file |
-
-Filters (the result is what the checks below look at):
-
-| key | meaning |
-|---|---|
-| filtered | xml: every `<value code="...">`, one per line |
-| jsonfiltered | json pointer like `/data/0/name`, an array gives one line per element |
-
-Captures, for chaining tests:
-
-```
-"capture": {
-  "newid": "//value[@code='id']",
-  "attrid": "//item/@id",
-  "total": "json:/total",
-  "loc": "header:Location",
-  "num": "regex:id=(\\d+)"
-}
-```
-
-A captured value is used in later tests as `.newid.` etc.  
-Captures look at the full response, not the filtered one.
-
-Checks (all given checks must pass):
-
-| key | passes when |
-|---|---|
-| expectedstatus | status equals, 0 = any status. Not given: any 2xx |
-| shouldbe | body equals exactly |
-| contains | body contains the text |
-| regex | body matches the regular expression |
-| notempty | body is not empty |
-| count | number of filter results (needs filtered or jsonfiltered) |
-| comparefile | body equals the file (baseline from an earlier bodysave) |
-| maxms | response time at most this many ms |
-| headercontains | `{ "Content-Type": "xml" }` header contains text, case insensitive |
-
-Compare mode (with `--compare` or `config.compare.server`):
-
-| key | meaning |
-|---|---|
-| compare | false = run on both servers but do not compare the answers |
-| ignore | extra parts to leave out of the comparison for this test |
-
-## Differences with the C# version
-
-- No `expectedstatus` now means "any 2xx is fine" instead of always Fail.  
-- Pass/Fail in the CSV is written after all checks (it used to be written before `shouldbe`).  
-- The CSV has a header row and quoted fields, so commas and newlines in a body are safe.  
-- Server down, DNS or timeout gives status 0 with the reason, instead of a crash.  
-- Non-xml body with `filtered`, missing `bodyload` file, wrong value types  
-  in a test: an `ERROR` line for that test, the run goes on.  
-- Checks like `shouldbe` also work on error responses (for example a 404 body).  
+The [manual](MANUAL.md) takes you from a first test to chained scenarios,  
+server comparisons and build pipelines, with an example for every option.  
+Looking for one option? The [feature index](MANUAL.md#18-feature-index) lists them all.
 
 ## License
 
 Copyright (C) 2026 Peter Boos  
 MilkManCpp is free software under the [GNU General Public License v3.0 or later](LICENSE).
 
-You may use it for anything, also inside companies and build pipelines.  
+Use it for anything, also inside companies and build pipelines.  
 Your test files and reports are your own, the license does not cover them.  
 If you distribute a changed version of MilkManCpp,  
 its source has to be published under the same license.

@@ -1,3 +1,9 @@
+// MilkManCpp - console API tester
+// Copyright (C) 2026 Peter Boos
+// SPDX-License-Identifier: GPL-3.0-or-later
+// This program is free software under the GNU GPL version 3 or later, see LICENSE.
+// It comes WITHOUT ANY WARRANTY.
+
 #pragma once
 #include "logentry.h"
 #include <filesystem>

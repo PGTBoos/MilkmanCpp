@@ -1,3 +1,7 @@
+# MilkManCpp - console API tester
+# Copyright (C) 2026 Peter Boos
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 cmake_minimum_required(VERSION 3.16)
 project(MilkManCpp CXX)
 

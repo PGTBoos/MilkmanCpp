@@ -196,3 +196,25 @@ Compare mode (with `--compare` or `config.compare.server`):
 | compare | false = run on both servers but do not compare the answers |
 | ignore | extra parts to leave out of the comparison for this test |
 
+## Differences with the C# version
+
+- No `expectedstatus` now means "any 2xx is fine" instead of always Fail.  
+- Pass/Fail in the CSV is written after all checks (it used to be written before `shouldbe`).  
+- The CSV has a header row and quoted fields, so commas and newlines in a body are safe.  
+- Server down, DNS or timeout gives status 0 with the reason, instead of a crash.  
+- Non-xml body with `filtered`, missing `bodyload` file, wrong value types  
+  in a test: an `ERROR` line for that test, the run goes on.  
+- Checks like `shouldbe` also work on error responses (for example a 404 body).  
+
+## License
+
+Copyright (C) 2026 Peter Boos  
+MilkManCpp is free software under the [GNU General Public License v3.0 or later](LICENSE).
+
+You may use it for anything, also inside companies and build pipelines.  
+Your test files and reports are your own, the license does not cover them.  
+If you distribute a changed version of MilkManCpp,  
+its source has to be published under the same license.
+
+Libraries used, each under its own permissive license:  
+libcurl (curl license), nlohmann/json (MIT), pugixml (MIT), PCRE2 (BSD).

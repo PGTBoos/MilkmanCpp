@@ -1,3 +1,7 @@
+# MilkManCpp - console API tester
+# Copyright (C) 2026 Peter Boos
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """
 MilkManCpp demo server - a tiny API to try MilkManCpp against, no real backend needed.
 

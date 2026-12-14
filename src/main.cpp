@@ -1,4 +1,9 @@
 // MilkManCpp - command line API test runner, C++ successor of the C# MilkMan.
+// Copyright (C) 2026 Peter Boos
+// SPDX-License-Identifier: GPL-3.0-or-later
+// This program is free software under the GNU GPL version 3 or later, see LICENSE.
+// It comes WITHOUT ANY WARRANTY.
+
 // Reads queries.json (default: from the folder of the executable) and runs the tests in it.
 //
 //   milkman [queries file] [--server url] [--compare url] [--only pattern] [--html file] [--json file] [--junit file] [--verbose] [--stoponfail] [--nocolor]
@@ -149,7 +154,8 @@ static std::string NoCarriageReturns(std::string s)
 static void PrintHelp()
 {
     std::cout <<
-        "MilkManCpp - console API tester\n\n"
+        "MilkManCpp " MILKMAN_VERSION " - console API tester\n"
+        "Copyright (C) 2026 Peter Boos, free software under the GNU GPL v3 or later, no warranty\n\n"
         "usage: milkman [queries file] [options]\n\n"
         "  queries file      default: queries.json next to the executable\n"
         "  --server url      overrides config.server (run the same tests against another environment)\n"
